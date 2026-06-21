@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Auth UID)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string
+    //   - role: string (enum: ['admin', 'manager', 'user'])
+    //   - createdAt: timestamp
+    //
+    // Collection: resources
+    // Document ID: {resourceId}
+    // Fields:
+    //   - name: string (required)
+    //   - type: string (enum: ['room', 'lab', 'hall', 'equipment'])
+    //   - status: string (enum: ['available', 'occupied', 'reserved', 'maintenance'])
+    //   - capacity: number
+    //   - location: string
+    //   - imageUrl: string
+    //   - currentBookingId: string
+    //   - lastUpdated: timestamp
+    //
+    // Collection: bookings
+    // Document ID: {bookingId}
+    // Fields:
+    //   - resourceId: string (required)
+    //   - userId: string (required)
+    //   - userName: string
+    //   - startTime: timestamp (required)
+    //   - endTime: timestamp (required)
+    //   - status: string (enum: ['active', 'completed', 'cancelled', 'no-show'])
+    //   - createdAt: timestamp
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "aayushbhardwaj704279@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isManager() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager' || isAdmin());
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && data.uid.size() > 0 &&
+             data.email is string && data.email.size() > 0 &&
+             data.role in ['admin', 'manager', 'user'];
+    }
+
+    function isValidResource(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.type in ['room', 'lab', 'hall', 'equipment'] &&
+             data.status in ['available', 'occupied', 'reserved', 'maintenance'];
+    }
+
+    function isValidBooking(data) {
+      return data.resourceId is string && data.userId is string &&
+             data.startTime is timestamp && data.endTime is timestamp &&
+             data.status in ['active', 'completed', 'cancelled', 'no-show'];
+    }
+
+    // Rules
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && (isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role));
+      allow delete: if isAdmin();
+    }
+
+    match /resources/{resourceId} {
+      allow read: if isAuthenticated();
+      allow create, update, delete: if isManager();
+    }
+
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidBooking(request.resource.data) && (request.resource.data.userId == request.auth.uid || isManager());
+      allow update: if isAuthenticated() && (isManager() || (resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId));
+      allow delete: if isManager();
+    }
+
+    match /analytics/{statId} {
+      allow read: if isManager();
+      allow write: if isAdmin();
+    }
+  }
+}

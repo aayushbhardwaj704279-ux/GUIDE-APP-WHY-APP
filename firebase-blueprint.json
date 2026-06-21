@@ -1,0 +1,67 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "System user with role-based access",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "manager", "user"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Resource": {
+      "title": "Resource",
+      "description": "Shared workspace resource (room, lab, equipment)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["room", "lab", "hall", "equipment"] },
+        "status": { "type": "string", "enum": ["available", "occupied", "reserved", "maintenance"] },
+        "capacity": { "type": "number" },
+        "location": { "type": "string" },
+        "imageUrl": { "type": "string", "format": "uri" },
+        "currentBookingId": { "type": "string" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "type", "status"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Resource reservation record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "completed", "cancelled", "no-show"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["resourceId", "userId", "startTime", "endTime", "status"]
+    },
+    "Analytics": {
+      "title": "Analytics",
+      "description": "Aggregated usage data",
+      "type": "object",
+      "properties": {
+        "resourceId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "totalBookings": { "type": "number" },
+        "totalUsageMinutes": { "type": "number" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/resources/{resourceId}": { "schema": "Resource", "description": "Workspace resources" },
+    "/bookings/{bookingId}": { "schema": "Booking", "description": "Reservation records" },
+    "/analytics/{statId}": { "schema": "Analytics", "description": "Usage statistics" }
+  }
+}
